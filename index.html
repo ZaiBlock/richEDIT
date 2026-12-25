@@ -1,0 +1,37 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mi Rich Presence</title>
+<style>
+body{background:#1e1f22;color:#eee;font:15px system-ui;max-width:720px;margin:auto;padding:16px}
+input,select,button{box-sizing:border-box;width:100%;padding:9px;margin:3px 0 9px;border-radius:6px;border:1px solid #444;background:#2b2d31;color:#eee;font:inherit}
+button{cursor:pointer;background:#5865f2;border:0}.r{display:flex;gap:8px}.r>*{flex:1}
+#card{display:flex;gap:12px;background:#111214;padding:14px;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}#img{width:80px;height:80px;border-radius:8px;object-fit:cover}
+</style>
+<h2>Mi Rich Presence</h2>
+<label>Clave (sale en la ventana negra)<input id="clave" type="password"></label>
+<label>Guardados<select id="lista"></select></label>
+<div class="r"><button id="guardar">Guardar</button><button id="nuevo">Nuevo</button><button id="borrar">Borrar</button></div>
+<div id="card"><img id="img" alt=""><div id="prev"></div></div>
+<div id="campos"></div>
+<div class="r"><button id="on">ACTIVAR</button><button id="off" style="background:#da373c">DESACTIVAR</button></div>
+<p id="msg" role="status"></p>
+<script>
+const F=[['perfil','Nombre para guardarlo'],['client_id','Application ID de Discord'],['name','Título (nombre de la actividad)'],['type','Tipo'],['details','Línea 1'],['state','Línea 2'],['large_image','Logo grande (link https de una imagen)'],['large_text','Texto del logo grande'],['small_image','Logo pequeño (link https)'],['small_text','Texto del logo pequeño'],['time','Tiempo'],['minutes','Minutos (transcurridos o cuenta atrás)'],['b1','Botón 1: texto'],['u1','Botón 1: link https'],['b2','Botón 2: texto'],['u2','Botón 2: link https']];
+const S={type:[[0,'Jugando'],[2,'Escuchando'],[3,'Viendo'],[5,'Compitiendo']],time:[['no','Sin tiempo'],['up','Transcurrido'],['down','Cuenta atrás']]};
+const $=id=>document.getElementById(id);
+for(const[k,t]of F){const l=document.createElement('label');l.textContent=t;const e=document.createElement(S[k]?'select':'input');e.id=k;(S[k]||[]).forEach(([v,n])=>e.add(new Option(n,v)));l.append(e);$('campos').append(l)}
+const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const poner=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let P=leer('perfiles',{});
+const datos=()=>Object.fromEntries(F.map(([k])=>[k,$(k).value.trim()]));
+const cargar=d=>{F.forEach(([k])=>$(k).value=d[k]??(S[k]?S[k][0][0]:''));ver()};
+function ver(){const d=datos();$('prev').textContent='';[d.name||'Tu actividad',d.details,d.state].filter(Boolean).forEach(x=>{const p=document.createElement('div');p.textContent=x;$('prev').append(p)});$('img').hidden=!d.large_image;if(d.large_image)$('img').src=d.large_image}
+function lista(sel=''){$('lista').replaceChildren(new Option('— elegir —',''),...Object.keys(P).map(n=>new Option(n,n)));$('lista').value=sel}
+$('campos').oninput=ver;
+$('lista').onchange=e=>{if(e.target.value)cargar(P[e.target.value])};
+$('guardar').onclick=()=>{const d=datos();if(!d.perfil)return $('msg').textContent='Escribe un nombre para guardarlo';P[d.perfil]=d;poner('perfiles',P);lista(d.perfil);$('msg').textContent='Guardado'};
+$('nuevo').onclick=()=>{cargar({client_id:$('client_id').value});lista()};
+$('borrar').onclick=()=>{delete P[$('lista').value];poner('perfiles',P);lista()};
+$('clave').value=leer('clave','');$('clave').oninput=e=>poner('clave',e.target.value.trim());
+async function enviar(ruta){$('msg').textContent='Enviando…';try{const r=await fetch('http://127.0.0.1:8765'+ruta,{method:'POST',headers:{'Content-Type':'application/json','X-Clave':$('clave').value.trim()},body:JSON.stringify(datos())});$('msg').textContent=(await r.json()).msg}catch{$('msg').textContent='No encuentro el programa. ¿Está abierta la ventana negra? Permite el acceso a la red local si el navegador lo pregunta.'}}
+$('on').onclick=()=>enviar('/on');$('off').onclick=()=>enviar('/off');
+lista();cargar({});
+</script></html>
